@@ -1,6 +1,6 @@
 /* Service worker cho app "Tiếng Anh giao tiếp trong lớp học"
    PHIEN_BAN doi theo noi dung index.html -> sua app la dien thoai tu lay ban moi. */
-const PHIEN_BAN = "tav-b9f2ea1a";
+const PHIEN_BAN = "tav-31bee1c8";
 const TEP = [
   "./",
   "./index.html",

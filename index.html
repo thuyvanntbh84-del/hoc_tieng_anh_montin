@@ -326,6 +326,28 @@ footer{text-align:center;font-size:13px;color:var(--chu-mo);padding:16px}
   background:#7f1d1d;color:#fff;font-size:15px;line-height:1.5;
   padding:11px 14px;border-bottom:3px solid #fca5a5;
 }
+
+/* ---- may nghe thu: cham nhip phat am ---- */
+.cn-khung{margin-top:10px;padding:12px;border:2px solid #1a4f8a;border-radius:12px;background:#f3f8ff}
+.cn-dau{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cn-pt{font-size:42px;font-weight:800;line-height:1;color:#0b3b36}
+.cn-pt.kem{color:#b4501e}
+.cn-pt.tb{color:#9a6b05}
+.cn-pt.tot{color:#0f766e}
+.cn-nhan{font-size:14px;color:var(--chu-mo)}
+.cn-truoc{font-size:14px;color:#1a4f8a;font-weight:600}
+.cn-bang{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+.cn-bang td{padding:5px 6px;border-top:1px solid #d6e4f5;vertical-align:top}
+.cn-bang td:first-child{width:104px;color:var(--chu-mo)}
+.cn-bang td:last-child{width:62px;text-align:right;font-weight:700;white-space:nowrap}
+.cn-dat{color:#0f766e}
+.cn-chua{color:#b4501e}
+.cn-ve{display:block;width:100%;height:62px;margin-top:10px;border-radius:8px;background:#fff;border:1px solid #d6e4f5}
+.cn-ghi{font-size:13px;color:var(--chu-mo);margin-top:7px;line-height:1.5}
+.cn-canh{margin-top:10px;padding:10px;border-radius:10px;background:#fff6e5;border:1px solid #f0c975;font-size:15px}
+.cn-lich{margin-top:8px;font-size:14px;color:var(--chu-mo)}
+.cn-lich b{color:#0b3b36}
+@media (max-width:520px){ .cn-pt{font-size:36px} }
 </style>
 </head>
 <body>
@@ -3466,7 +3488,7 @@ function veKetQua(){
   oLuyen.style.display = "none";
   oKetQua.style.display = "block";
   const tong = deLuyen.length;
-  const pt = tong ? Math.round(diem*100/tong) : 0;
+  const pt = tong ? Math.floor(diem*100/tong + 0.5) : 0;   /* khong dung Math.round, cho giong cho cham nhip */
   let loi = "";
   if(pt === 100) loi = "Tuyệt vời! Em phát âm và nghe rất tốt.";
   else if(pt >= 80) loi = "Rất tốt! Em chỉ cần ôn thêm vài từ.";
@@ -3670,9 +3692,13 @@ async function paThu(){
       const a = document.getElementById("paAudio");
       a.src = paUrl; a.hidden = false;
       document.getElementById("paNutSo").disabled = false;
+      const _nc = document.getElementById("paNutCham2");
+      if(_nc) _nc.disabled = false;
       document.getElementById("paNutNghe").disabled = false;
       if(tt) tt.textContent = "Đã thu xong. Bấm “Nghe lại giọng của chị”, hoặc “So mẫu rồi tới chị”.";
     };
+    const _ok = document.getElementById("cnKetQua");
+    if(_ok) _ok.innerHTML = "";
     paRec.start();
     paDangThu = true;
     if(nut){ nut.textContent = "⏹️ Dừng thu"; nut.classList.add("cam"); }
@@ -3783,10 +3809,12 @@ function paVe(muc){
            '<button class="nut" id="paNutThu">⏺️ Thu giọng của chị</button>' +
            '<button class="nut nho" id="paNutNghe" disabled>▶️ Nghe lại giọng của chị</button>' +
            '<button class="nut nho" id="paNutSo" disabled>🔁 So: mẫu rồi tới chị</button>' +
+           '<button class="nut nho" id="paNutCham2" disabled>🎯 Máy nghe thử — chấm nhịp</button>' +
            '</div>' +
            '<audio id="paAudio" controls hidden></audio>' +
            '<div class="ghichu" id="paTinhTrang">Bấm “Thu giọng của chị”, đọc từ đó một lần, rồi bấm “Dừng thu”. ' +
            'Lần đầu trình duyệt sẽ hỏi cho phép dùng micro — chị bấm Cho phép.</div>');
+    h.push('<div id="cnKetQua"></div>');
   }else{
     h.push('<div class="ghichu">Trình duyệt đang mở app theo cách không cho dùng micro, nên phần thu giọng chưa bật được. ' +
            'Phần nghe mẫu và lời hướng dẫn ở trên vẫn dùng bình thường.</div>');
@@ -3821,6 +3849,7 @@ function paVe(muc){
   });
   if(paCoThuDuoc){
     document.getElementById("paNutThu").addEventListener("click", paThu);
+    const _n2 = document.getElementById("paNutCham2"); if(_n2) _n2.addEventListener("click", cnChamGiongThu);
     document.getElementById("paNutNghe").addEventListener("click", paPhatLaiGiong);
     document.getElementById("paNutSo").addEventListener("click", ()=> paDocRoiPhat(muc.tu));
   }
@@ -4330,6 +4359,282 @@ const DU_GIO = [
   veChon(); veBai();
 })();
 
+
+
+
+/* ============ MAY NGHE THU: cham nhip phat am, chay han tren may ============
+   Thuat toan nay co ban sinh doi bang Python o _nguon/cham_phat_am_thuat_toan.py.
+   Doi mot hang o day thi phai doi ca ben kia, roi chay lai phep so hai ban.
+   Moi hang so duoi day deu da duoc do thu tren am thanh co dap an biet truoc.   */
+const CN_SR = 16000;        /* luon do o 16 kHz cho hai ban giong nhau */
+const CN_KHUNG_MS = 25;
+const CN_BUOC_MS = 10;
+const CN_NG_IM_LANG = 0.05;
+const CN_NG_NHAN = 0.30;
+const CN_NG_DUOI = 0.08;
+const CN_ZCR_NGUYEN = 2800;
+const CN_ZCR_TOI_THIEU = 60;
+const CN_NEN_TOI_DA = 0.15;
+const CN_CACH_NHAU_MS = 90;
+const CN_DUOI_TOI_THIEU_MS = 40;
+
+function cnKhung(x, sr){
+  const n = Math.floor(sr * CN_KHUNG_MS / 1000);
+  const h = Math.floor(sr * CN_BUOC_MS / 1000);
+  const rms = [], zcr = [];
+  for(let i = 0; i + n <= x.length; i += h){
+    let s = 0, d = 0;
+    for(let j = 0; j < n; j++) s += x[i+j] * x[i+j];
+    for(let j = 1; j < n; j++){ if((x[i+j-1] >= 0) !== (x[i+j] >= 0)) d++; }
+    rms.push(Math.sqrt(s / n));
+    zcr.push(d * sr / n);
+  }
+  return {rms: rms, zcr: zcr};
+}
+
+function cnMuot(a, k){
+  k = k || 3;
+  const ra = [];
+  for(let i = 0; i < a.length; i++){
+    let t = 0, d = 0;
+    for(let j = i - k; j <= i + k; j++){ if(j >= 0 && j < a.length){ t += a[j]; d++; } }
+    ra.push(t / d);
+  }
+  return ra;
+}
+
+function cnTachChoLom(muot, a, b){
+  if(b - a + 1 < Math.floor(CN_CACH_NHAU_MS / CN_BUOC_MS) * 2) return [[a, b]];
+  let li = -1, lv = 2.0;
+  for(let i = a + 2; i < b - 1; i++){
+    if(muot[i] < muot[i-1] && muot[i] <= muot[i+1] && muot[i] < lv){ li = i; lv = muot[i]; }
+  }
+  if(li < 0) return [[a, b]];
+  let dt = 0, ds = 0;
+  for(let i = a; i <= li; i++) if(muot[i] > dt) dt = muot[i];
+  for(let i = li; i <= b; i++) if(muot[i] > ds) ds = muot[i];
+  if(lv > 0.65 * Math.min(dt, ds)) return [[a, b]];
+  return cnTachChoLom(muot, a, li).concat(cnTachChoLom(muot, li + 1, b));
+}
+
+function cnTachDoan(muot, zcr, d, c){
+  const doan = [];
+  let dang = null;
+  for(let i = d; i <= c; i++){
+    const co = muot[i] >= CN_NG_NHAN && zcr[i] >= CN_ZCR_TOI_THIEU && zcr[i] <= CN_ZCR_NGUYEN;
+    if(co && dang === null) dang = i;
+    else if(!co && dang !== null){ doan.push([dang, i - 1]); dang = null; }
+  }
+  if(dang !== null) doan.push([dang, c]);
+  const toiThieu = Math.max(2, Math.floor(40 / CN_BUOC_MS));
+  let ra = [];
+  doan.filter(x => x[1] - x[0] + 1 >= toiThieu)
+      .forEach(x => { ra = ra.concat(cnTachChoLom(muot, x[0], x[1])); });
+  return ra;
+}
+
+/* do mot doan tieng: tra ve so am tiet, nhip manh nhat, co duoi am cuoi khong */
+function cnDoNhip(x, sr){
+  if(!x || !x.length) return {doDuoc:false, viSao:"không thu được tiếng nào"};
+  const k = cnKhung(x, sr);
+  if(k.rms.length < 8) return {doDuoc:false, viSao:"tiếng quá ngắn"};
+  let dinh = 0;
+  for(let i = 0; i < k.rms.length; i++) if(k.rms[i] > dinh) dinh = k.rms[i];
+  if(dinh <= 1e-6) return {doDuoc:false, viSao:"không nghe thấy gì — micro có bật không ạ"};
+  const chuan = k.rms.map(v => v / dinh);
+  const muot = cnMuot(chuan, 3);
+
+  let d = 0, c = muot.length - 1;
+  while(d < muot.length && muot[d] < CN_NG_IM_LANG) d++;
+  while(c > d && muot[c] < CN_NG_IM_LANG) c--;
+  if(c - d < 5) return {doDuoc:false, viSao:"tiếng quá ngắn"};
+
+  const sap = chuan.slice().sort((a,b)=>a-b);
+  const nen = sap[Math.max(0, Math.floor(sap.length * 0.15) - 1)];
+  if(nen > CN_NEN_TOI_DA)
+    return {doDuoc:false, viSao:"xung quanh ồn quá hoặc chị đọc nhỏ quá", nen:nen};
+
+  const doan = cnTachDoan(muot, k.zcr, d, c);
+  if(!doan.length) return {doDuoc:false, viSao:"không nghe rõ nhịp nào"};
+
+  let tot = -1, chon = 0;
+  doan.forEach(function(x, i){
+    let manh = 0;
+    for(let j = x[0]; j <= x[1]; j++) if(muot[j] > manh) manh = muot[j];
+    const diem = manh * (1 + 0.04 * (x[1] - x[0] + 1));
+    if(diem > tot){ tot = diem; chon = i; }
+  });
+
+  const sau = doan[doan.length-1][1] + 2;
+  let dem = 0;
+  for(let i = sau + 1; i <= c; i++) if(muot[i] > CN_NG_DUOI) dem++;
+
+  return {
+    doDuoc:true,
+    soAmTiet: doan.length,
+    nhipManh: chon + 1,
+    coDuoi: dem * CN_BUOC_MS >= CN_DUOI_TOI_THIEU_MS,
+    daiMs: (c - d + 1) * CN_BUOC_MS,
+    muot: muot, d: d, c: c, doan: doan, chon: chon
+  };
+}
+
+/* cham diem theo 3 phan - trong so co dinh, khong lam tron bang Math.round */
+function cnCham(do_, mongAmTiet, mongTronAm, mongCuoiPhuAm){
+  if(!do_.doDuoc) return {cham:false, viSao:do_.viSao};
+  const phan = [];
+  let toiDa = 0, duoc = 0;
+
+  toiDa += 40;
+  if(do_.soAmTiet === mongAmTiet){
+    duoc += 40; phan.push(["Số âm tiết", 40, 40, "đúng " + mongAmTiet + " âm tiết"]);
+  }else if(Math.abs(do_.soAmTiet - mongAmTiet) === 1){
+    duoc += 18; phan.push(["Số âm tiết", 18, 40, "máy nghe ra " + do_.soAmTiet + ", từ này có " + mongAmTiet]);
+  }else{
+    phan.push(["Số âm tiết", 0, 40, "máy nghe ra " + do_.soAmTiet + ", từ này có " + mongAmTiet]);
+  }
+
+  if(mongAmTiet >= 2 && mongTronAm >= 1){
+    toiDa += 35;
+    if(do_.soAmTiet === mongAmTiet && do_.nhipManh === mongTronAm){
+      duoc += 35; phan.push(["Trọng âm", 35, 35, "nhấn đúng nhịp " + mongTronAm]);
+    }else if(do_.soAmTiet === mongAmTiet){
+      phan.push(["Trọng âm", 0, 35, "chị nhấn mạnh nhịp " + do_.nhipManh + ", từ này nhấn nhịp " + mongTronAm]);
+    }else{
+      phan.push(["Trọng âm", 0, 35, "chưa đo được vì số âm tiết chưa khớp"]);
+    }
+  }
+
+  if(mongCuoiPhuAm){
+    toiDa += 25;
+    if(do_.coDuoi){ duoc += 25; phan.push(["Âm cuối", 25, 25, "có bật âm cuối"]); }
+    else{ phan.push(["Âm cuối", 0, 25, "chưa nghe thấy âm cuối — chị bật rõ hơn"]); }
+  }
+
+  const pt = toiDa ? (duoc * 100 / toiDa) : 0;
+  return {cham:true, phanTram: Math.floor(pt + 0.5), duoc:duoc, toiDa:toiDa, phan:phan};
+}
+
+/* ---- doc tep ghi am thanh mang so, luon ve 16 kHz mot kenh ---- */
+async function cnDocTiengThu(blob){
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if(!Ctx) throw new Error("trình duyệt này chưa có Web Audio");
+  const buf = await blob.arrayBuffer();
+  const ctx = new Ctx(1, CN_SR, CN_SR);
+  const am = await new Promise(function(ok, loi){
+    const r = ctx.decodeAudioData(buf, ok, loi);
+    if(r && r.then) r.then(ok, loi);          /* Safari cu dung kieu goi lai */
+  });
+  if(am.numberOfChannels === 1) return {x: am.getChannelData(0), sr: am.sampleRate};
+  const a = am.getChannelData(0), b = am.getChannelData(1);
+  const ra = new Float32Array(a.length);
+  for(let i = 0; i < a.length; i++) ra[i] = (a[i] + b[i]) / 2;
+  return {x: ra, sr: am.sampleRate};
+}
+
+/* ---- ve lai cai may nghe duoc, de chi nhin thay chu khong phai tin suong ---- */
+function cnVe(cv, do_){
+  if(!cv || !do_ || !do_.doDuoc) return;
+  const r = cv.getBoundingClientRect();
+  const tl = window.devicePixelRatio || 1;
+  cv.width = Math.max(240, Math.floor(r.width * tl));
+  cv.height = Math.floor(62 * tl);
+  const g = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const d = do_.d, c = do_.c, n = c - d + 1;
+  if(n <= 0) return;
+  const bw = W / n;
+  for(let i = 0; i < n; i++){
+    const v = do_.muot[d + i];
+    let mau = "#c7d6e8";
+    do_.doan.forEach(function(x, k){
+      if(d + i >= x[0] && d + i <= x[1]) mau = (k === do_.chon) ? "#0f766e" : "#6aa9d8";
+    });
+    const h = Math.max(2, v * (H - 6));
+    g.fillStyle = mau;
+    g.fillRect(i * bw, H - h - 3, Math.max(1, bw - 0.5), h);
+  }
+  /* danh so tung nhip */
+  g.fillStyle = "#0b3b36";
+  g.font = (11 * tl) + "px sans-serif";
+  g.textAlign = "center";
+  do_.doan.forEach(function(x, k){
+    const giua = ((x[0] + x[1]) / 2 - d) * bw;
+    g.fillText(String(k + 1), giua, 12 * tl);
+  });
+}
+
+/* ---- lich su tung tu, chi de trong phien lam viec ---- */
+const cnLichSu = {};
+
+async function cnChamGiongThu(){
+  const o = document.getElementById("cnKetQua");
+  if(!o) return;
+  if(!paManh || !paManh.length){
+    o.innerHTML = '<div class="cn-canh">Chị thu giọng trước đã, rồi bấm nút này.</div>';
+    return;
+  }
+  const muc = paDangChon;
+  if(!muc){ o.innerHTML = '<div class="cn-canh">Chưa chọn từ nào.</div>'; return; }
+  o.innerHTML = '<div class="ghichu">Máy đang nghe…</div>';
+  let do_;
+  try{
+    const t = await cnDocTiengThu(new Blob(paManh, {type: paManh[0].type || "audio/webm"}));
+    do_ = cnDoNhip(t.x, t.sr);
+  }catch(e){
+    o.innerHTML = '<div class="cn-canh">Máy không đọc được đoạn thu: ' +
+                  ((e && e.message) ? e.message : e) + '</div>';
+    return;
+  }
+  const pt = paPhanTich(muc.tu, muc.ipa);
+  const kq = cnCham(do_, pt.soAmTiet, pt.tronAm, pt.cuoiLaPhuAm);
+
+  if(!kq.cham){
+    o.innerHTML = '<div class="cn-canh"><strong>Máy chưa chấm được:</strong> ' + kq.viSao +
+      '.<br>Chị thử lại: ngồi gần micro hơn, đọc to và rõ, đọc đúng một lần rồi dừng thu ngay.</div>';
+    return;
+  }
+
+  const lan = (cnLichSu[muc.tu] || []);
+  const truoc = lan.length ? lan[lan.length - 1] : null;
+  lan.push(kq.phanTram);
+  cnLichSu[muc.tu] = lan;
+
+  const hang = kq.phanTram >= 85 ? "tot" : (kq.phanTram >= 60 ? "tb" : "kem");
+  const h = [];
+  h.push('<div class="cn-khung">');
+  h.push('<div class="cn-dau"><div class="cn-pt ' + hang + '">' + kq.phanTram + '%</div>' +
+         '<div><div class="cn-nhan">máy nghe được ' + kq.duoc + '/' + kq.toiDa + ' điểm nhịp</div>');
+  if(truoc !== null){
+    const ch = kq.phanTram - truoc;
+    h.push('<div class="cn-truoc">lần trước ' + truoc + '% → lần này ' + kq.phanTram + '% ' +
+           (ch > 0 ? '(hơn ' + ch + ')' : (ch < 0 ? '(kém ' + (-ch) + ')' : '(bằng nhau)')) + '</div>');
+  }
+  h.push('</div></div>');
+
+  h.push('<table class="cn-bang">');
+  kq.phan.forEach(function(p){
+    h.push('<tr><td>' + p[0] + '</td><td class="' + (p[1] === p[2] ? 'cn-dat' : 'cn-chua') + '">' +
+           p[3] + '</td><td>' + p[1] + '/' + p[2] + '</td></tr>');
+  });
+  h.push('</table>');
+
+  h.push('<canvas class="cn-ve" id="cnVeHinh"></canvas>');
+  h.push('<div class="cn-ghi">Hình trên là tiếng của chị: mỗi cụm là một nhịp, ' +
+         '<span style="color:#0f766e;font-weight:700">cụm xanh đậm</span> là chỗ chị nhấn mạnh nhất. ' +
+         'Chị nhìn xem máy có nghe đúng không — nếu hình không giống cách chị đọc thì bỏ qua điểm này.</div>');
+  if(lan.length > 1){
+    h.push('<div class="cn-lich">Các lần đọc từ này: <b>' + lan.join('% → ') + '%</b></div>');
+  }
+  h.push('<div class="cn-ghi"><strong>Máy chấm được gì:</strong> nhịp, trọng âm, có bật âm cuối hay không — ' +
+         'đúng ba lỗi người Việt hay mắc nhất. <strong>Máy KHÔNG chấm được</strong> chị phát âm /θ/ hay /ʃ/ ' +
+         'đã đúng chưa: chỗ đó phải nghe mẫu ở mục 1 rồi tự so. Điểm 100% nghĩa là <em>nhịp đã đúng</em>, ' +
+         'không phải cả từ đã chuẩn.</div>');
+  h.push('</div>');
+  o.innerHTML = h.join("");
+  cnVe(document.getElementById("cnVeHinh"), do_);
+}
 
 })();
 
