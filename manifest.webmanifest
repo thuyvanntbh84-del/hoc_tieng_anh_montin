@@ -1,0 +1,33 @@
+{
+  "name": "Tiếng Anh giao tiếp trong lớp học",
+  "short_name": "Tiếng Anh lớp",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "description": "Sổ tay tiếng Anh dùng trong lớp học: câu giao tiếp, phát âm, từ điển Tin học, bài mẫu tiết dự giờ. Chạy không cần mạng.",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
